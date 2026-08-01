@@ -8,14 +8,30 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 
+def to_minutes(hhmm: str) -> int:
+    """Convert a 24-hour "HH:MM" string into minutes past midnight."""
+    hours, minutes = hhmm.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def to_hhmm(minutes: int) -> str:
+    """Convert minutes past midnight back into a zero-padded "HH:MM" string."""
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
 @dataclass
 class Task:
     """A single pet care task (walk, feeding, meds, etc.)."""
 
     description: str
-    time: str
-    frequency: str
-    duration_minutes: int
+    # `time` is optional now: "" means "unassigned — the planner will fill it
+    # in." A user can still pass an explicit "HH:MM" to *pin* a task to a fixed
+    # time, which the agent treats as a hard constraint. frequency/duration also
+    # carry defaults so the only required field is `description`, which keeps
+    # every existing positional Task(desc, time, freq, dur) call working.
+    time: str = ""
+    frequency: str = "daily"
+    duration_minutes: int = 0
     completed: bool = False
     # ISO "YYYY-MM-DD" the task is due. Defaults to today; pass an explicit
     # date to schedule a task for a future day. default_factory (not a plain
@@ -143,27 +159,79 @@ class Scheduler:
         return sorted(tasks, key=lambda t: t.time)
 
     @staticmethod
-    def find_conflicts(tasks: list[Task]) -> list[str]:
-        """Return a warning for every pair of tasks sharing the same time.
+    def find_overlaps(intervals: list[tuple]) -> list[str]:
+        """Core overlap check. `intervals` is a list of (start_min, end_min,
+        label) tuples; returns one warning per overlapping pair.
 
-        Lightweight and non-crashing: it compares each task with the ones
-        after it and, when two land on the same day AND the same "HH:MM",
-        adds a plain-text warning to the list. Matching the day matters —
-        an 08:30 task today and an 08:30 task tomorrow don't clash. An
-        empty list means no conflicts. Because it runs on a flat task list,
-        it catches clashes whether the tasks belong to the same pet or to
-        different pets.
+        This is the single source of truth for "do two time ranges clash?" —
+        both find_conflicts (below) and the agent's validate() call it, so the
+        rule lives in exactly one tested place.
         """
         warnings: list[str] = []
-        for i, first in enumerate(tasks):
-            for second in tasks[i + 1:]:
-                same_day = first.due_date == second.due_date
-                if same_day and first.time == second.time:
-                    warnings.append(
-                        f"Conflict at {first.time}: "
-                        f"'{first.description}' overlaps with '{second.description}'."
-                    )
+        ordered = sorted(intervals)
+        for i, (a_start, a_end, a_label) in enumerate(ordered):
+            for b_start, b_end, b_label in ordered[i + 1:]:
+                # Two half-open intervals overlap when each starts before the
+                # other ends. This catches durations, not just equal start
+                # times — e.g. an 08:30 walk (45 min) vs a 09:00 feeding.
+                if b_start < a_end and a_start < b_end:
+                    warnings.append(f"'{a_label}' overlaps with '{b_label}'.")
         return warnings
+
+    @staticmethod
+    def find_conflicts(tasks: list[Task]) -> list[str]:
+        """Return a warning for every pair of tasks whose time ranges overlap.
+
+        Duration-aware: two tasks conflict when they fall on the same day AND
+        their time+duration intervals overlap — not merely when they share an
+        exact start time (the old behavior). Matching the day still matters, so
+        an 08:30 task today and an 08:30 task tomorrow don't clash. Tasks with
+        no assigned time ("") are skipped. Delegates the actual overlap test to
+        find_overlaps so the rule isn't duplicated.
+        """
+        by_day: dict[str, list[tuple]] = {}
+        for task in tasks:
+            if not task.time:
+                continue  # unassigned tasks can't conflict yet
+            start = to_minutes(task.time)
+            label = f"{task.description} ({task.time})"
+            by_day.setdefault(task.due_date, []).append(
+                (start, start + task.duration_minutes, label)
+            )
+
+        warnings: list[str] = []
+        for intervals in by_day.values():
+            warnings.extend(Scheduler.find_overlaps(intervals))
+        return warnings
+
+    @staticmethod
+    def pack_into_window(tasks: list[Task], window_start: str, window_end: str) -> list[dict]:
+        """Greedily place pending tasks sequentially into [window_start,
+        window_end), assigning each a start time so nothing overlaps.
+
+        Returns a list of {"task", "time", "duration_minutes"} dicts. This is
+        the deterministic counterpart to the LLM planner: the agent's fallback
+        calls it, and it's always a valid (if simple) schedule. Same greedy
+        "fit tasks until the budget runs out" idea as build_plan, but it
+        assigns the times (the window model has no per-task times to sort by).
+        """
+        pending = [t for t in tasks if not t.completed]
+        cursor = to_minutes(window_start)
+        end = to_minutes(window_end)
+
+        placed: list[dict] = []
+        for task in pending:
+            if cursor + task.duration_minutes > end:
+                continue  # doesn't fit the remaining window
+            placed.append(
+                {
+                    "task": task.description,
+                    "time": to_hhmm(cursor),
+                    "duration_minutes": task.duration_minutes,
+                }
+            )
+            cursor += task.duration_minutes
+        return placed
 
     def build_plan(self, tasks: list[Task], available_minutes: int, start_time: str) -> list[Task]:
         """Choose and order tasks into a day's plan within the time budget.
