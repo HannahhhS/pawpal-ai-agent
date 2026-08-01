@@ -1,0 +1,10 @@
+Plan today's pet care.
+
+AVAILABILITY WINDOW AND CONSTRAINTS:
+{{CONSTRAINTS}}
+
+TASKS TO SCHEDULE (schedule as many as fit, highest priority first):
+{{TASKS}}
+
+Assign each task a start time inside the window with no overlaps, then return
+ONLY the JSON object described in your instructions.

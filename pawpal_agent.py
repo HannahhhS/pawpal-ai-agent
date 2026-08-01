@@ -68,11 +68,18 @@ class PawPalAgent:
 
             errors = self.validate(proposed, tasks, window_start, window_end)  # VALIDATE
             if not errors:
+                self._log(
+                    "VALIDATE",
+                    "Plan passed all checks — no overlaps and everything fits the window.",
+                )
                 enriched = self._attach_durations(proposed, tasks)
                 self._log("DONE", f"Valid plan produced after {attempt} revision(s).")
                 return self._finish(enriched, valid=True, used_fallback=False, revisions=attempt)
 
-            self._log("VALIDATE", f"Found {len(errors)} problem(s); revising.")
+            self._log(
+                "VALIDATE",
+                f"Found {len(errors)} problem(s); revising. " + " ".join(errors),
+            )
 
         # Exhausted retries (or no LLM) -> deterministic fallback.
         fallback = self._fallback_plan(tasks, window_start, window_end)

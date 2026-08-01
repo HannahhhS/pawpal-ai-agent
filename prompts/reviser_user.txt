@@ -1,0 +1,16 @@
+Your previous schedule was checked and did NOT pass. Fix it.
+
+PROBLEMS FOUND (you must resolve every one of these):
+{{ERRORS}}
+
+AVAILABILITY WINDOW AND CONSTRAINTS:
+{{CONSTRAINTS}}
+
+TASKS TO SCHEDULE (highest priority first):
+{{TASKS}}
+
+Produce a corrected plan that fixes all of the problems above: keep every start
+time inside the window, make sure no task runs past the window end, and make
+sure no two tasks overlap once their durations are counted. If tasks cannot all
+fit, drop the lowest-priority one(s) rather than overlapping. Return ONLY the
+JSON object described in your instructions.
