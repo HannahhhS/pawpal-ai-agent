@@ -163,7 +163,7 @@ window), so the agent falls back to the deterministic mode, from the previous it
 
 **Output:**
 ```
-<!-- ⚠️ The AI couldn't produce a valid plan (or was unavailable), so PawPal fell back to the deterministic scheduler.
+⚠️ The AI couldn't produce a valid plan (or was unavailable), so PawPal fell back to the deterministic scheduler.
 
 🔍 How the plan was made (agent trace)
 
@@ -200,7 +200,7 @@ Today's Schedule
 0	08:00	Morning walk	45	Placed in order to fit the available window.
 1 task(s) planned using 45 minute(s).
 
-⚠️ 3 task(s) didn't fit the window and were left out: 'feeding' (20 min), 'grooming' (30 min), 'playtime' (20 min). Widen the availability window to include them.-->
+⚠️ 3 task(s) didn't fit the window and were left out: 'feeding' (20 min), 'grooming' (30 min), 'playtime' (20 min). Widen the availability window to include them.
 ```
 
 ### Example 3 — AI unavailable (deterministic fallback)
@@ -243,10 +243,7 @@ Confidence label of 4.
 
 ### Testing Summary
 
-All 6 unit tests pass. They cover the core deterministic behavior: task completion, adding tasks to a pet, an empty-pet edge case, chronological sorting, recurring-task rollover to the next day, and the overlap/conflict rule. The LLM's output is non-deterministic, so I don't unit-test the model itself. The deterministic `validate()` step is the safety net, and the fallback guarantees a valid schedule even when the model misbehaves or is offline. the UI is verified manually.
-AI planners typically value efficiency over human reasoning at times. clear prompts in the generator_system.txt file were needed
-
-**Human evaluation of the AI planner.** Because the LLM's output is non-deterministic, I hand-checked its behavior on a few representative runs 
+All 6 unit tests pass. They cover the core deterministic behavior: task completion, adding tasks to a pet, an empty-pet edge case, chronological sorting, recurring-task rollover to the next day, and the overlap/conflict rule. The LLM's output is non-deterministic, so I don't unit-test the model itself. The deterministic `validate()` step is the safety net, and the fallback guarantees a valid schedule even when the model misbehaves or is offline. the UI is verified manually.AI planners typically value efficiency over human reasoning at times. clear prompts in the generator_system.txt file were needed
 
 | Test Input | Evaluation Criteria | Result |
 |---|---|---|
@@ -260,8 +257,7 @@ AI planners typically value efficiency over human reasoning at times. clear prom
 expected. The AI planner succeeds cleanly on feasible windows (0 revisions in the
 normal case) but cannot satisfy impossible ones — in an over-booked window it used
 all 3 revisions and the deterministic validator correctly forced a fallback.
-Reliability comes from that validate-and-fallback loop: the model is free to be
-wrong, but a broken schedule can't reach the user.
+
 
 ## 🧠 Design Decisions
 
