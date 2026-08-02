@@ -4,11 +4,11 @@
 
 ## Original Project
 
-PawPal+ began as my **Module 2 project**, an object-oriented pet-care planner built from a UML design (`Owner`, `Pet`, `Task`, `Scheduler`). Its original goal was to let a pet owner add pets and care tasks and then generate a sorted daily schedule, with supporting logic for conflict detection, task filtering by pet, and recurring tasks. This module extends that foundation with an AI layer that assigns the task times itself instead of relying on the owner to schedule everything by hand. Previously, the owner had to input the exact time for a task. Now the AI plans it in the time frame given by the owner. 
+PawPal+ began as my **Module 2 project**, an object-oriented pet-care planner built from a UML design (`Owner`, `Pet`, `Task`, `Scheduler`). Its original goal was to let a pet owner add pets and care tasks and then generate a sorted daily schedule, with supporting logic for conflict detection, task filtering by pet, and recurring tasks. The owner had to input the task, time, and duration. This module extends that foundation with an AI layer that assigns the task times itself instead of relying on the owner to schedule everything by hand. Previously, the owner had to input the exact time for a task. Now the AI plans it in the time frame given by the owner. 
 
 ## Summary 
 
-**PawPal+** turns a list of pet-care tasks and a window of free time into a realistic, conflict-free daily schedule. The owner says *what* needs doing ("30-min walk, 10-min feeding, 5-min meds") and *when they're free* (08:00–10:00). an AI agent assigns each task a start time, checks its own work, and revises until the plan is valid — falling back to a deterministic scheduler if the AI is unavailable.
+**PawPal+** turns a list of pet-care tasks and a window of free time into a conflict free daily schedule. The owner says what needs doing ("30-min walk, 10-min feeding, 5-min meds") and when they are free (08:00–10:00). an AI agent assigns each task a start time, checks its own work, and revises until the plan is valid. It falls back to a deterministic scheduler if the AI is unavailable.
 
 
 ## Scenario
@@ -50,7 +50,7 @@ root with your key:
 GEMINI_API_KEY=your_key_here
 ```
 
-This is optional: **without** a key the app still runs — it automatically falls
+The key is optional, without a key the app still runs but it automatically falls
 back to the deterministic scheduler (see the AI feature section below).
 
 ### Run the app
@@ -74,16 +74,16 @@ loop:
 4. **REVISE** — if there are errors, they're fed *back* to the LLM and it tries
    again (up to 3 times).
 5. **DONE** — return the validated plan, or fall back to the deterministic
-   `Scheduler.pack_into_window` if the LLM never produces a valid one.
+   Scheduler.pack_into_window if the LLM never produces a valid one.
 
-This is fully integrated into the app, [`app.py`](app.py) calls
+This is fully integrated into the app, as it calls
 `PawPalAgent.run()` and the returned plan is the schedule shown to the user.
 The UI also displays the step-by-step **agent trace** so you can watch the
 loop's decisions, and shows whether the fallback was used.
 
 ## Architecture Overview
 
-The system diagram lives in [`diagrams/architecture.mmd`](diagrams/architecture.mmd) (rendered preview: [`diagrams/architecture.png`](diagrams/architecture.png)). It shows how data flows through the app:
+The system diagram lives in diagrams/architecture.mmd.  It shows how data flows through the app:
 
 **User Input → PawPal Agent → Gemini (generate) → Python Validation → Final Schedule → User review**
 
@@ -246,9 +246,7 @@ Confidence label of 4.
 All 6 unit tests pass. They cover the core deterministic behavior: task completion, adding tasks to a pet, an empty-pet edge case, chronological sorting, recurring-task rollover to the next day, and the overlap/conflict rule. The LLM's output is non-deterministic, so I don't unit-test the model itself. The deterministic `validate()` step is the safety net, and the fallback guarantees a valid schedule even when the model misbehaves or is offline. the UI is verified manually.
 AI planners typically value efficiency over human reasoning at times. clear prompts in the generator_system.txt file were needed
 
-**Human evaluation of the AI planner.** Because the LLM's output is non-deterministic,
-I hand-checked its behavior on a few representative runs (matching the Sample
-Interactions above):
+**Human evaluation of the AI planner.** Because the LLM's output is non-deterministic, I hand-checked its behavior on a few representative runs 
 
 | Test Input | Evaluation Criteria | Result |
 |---|---|---|
@@ -267,17 +265,11 @@ wrong, but a broken schedule can't reach the user.
 
 ## 🧠 Design Decisions
 
-- **Agentic loop instead of a single LLM call.** Asking the model once and trusting it is fragile. The plan → generate → **validate** → revise loop lets deterministic code catch hallucinated tasks, overlaps, and out-of-window times, then feed those errors back for a fix. *Trade-off:* extra API calls and latency in exchange for reliability.
-- **Deterministic fallback.** `Scheduler.pack_into_window` always returns a valid plan, so the app works with no API key, offline, or when the model repeatedly fails.
-  *Trade-off:* the fallback is a simple greedy packer — it doesn't spread tasks or infer priority the way the AI does; it just guarantees *something valid*.
-- **Validation is plain Python, not an LLM judge.** The guardrail is fast, free, and unit-testable, and it shares its overlap rule with the conflict checker (one source of truth). *Trade-off:* it checks structure (fit/overlap/real tasks), not subjective
-  "is this a *good* plan?" — that judgment is left to the model and the human.
-- **Prompts live in `prompts/*.txt`, separate from code.** Iterating on wording doesn't
-  touch Python. *Trade-off:* one more place to look when debugging behavior.
-- **Drop the lowest-priority task rather than overlap or overflow.** A realistic partial
-  plan beats an impossible full one, and the UI clearly lists what was left out and why.
-- **Streamlit `session_state`** keeps the owner/pets alive across the app's frequent
-  re-runs, so adding a pet and then a task behaves as expected.
+ - Agentic loop vs single LLM call - rather than having the model generating something and blidnly ttrusting the output, an agentic workflow was used. After generation, the plan is validated using python logic to catch any errors. However this does mean extra API calls. If the API isnt able to work, then python logic is used to assign tasks to a time. However this fallback method doesnt infer priority, it just assigns everything in the same order. 
+  - Validation is done using python rather than an LLM. This ensures a safe gaurdrail for anything the AI makes. It is based off of the conflict checker from the previous version.
+ - prompts for the AI model are in the prompts folder. this impacts alot of the AI behavior, including how it should make the schedule.  
+ - in the fallback mode, if there are to many tasks for the time, a task is dropped and the user is shown what task was dropped, so they can change the time/schedule accordingly
+
 
 ## 📝 Reflection
 
