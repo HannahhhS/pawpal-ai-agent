@@ -14,12 +14,12 @@ st.title("🐾 PawPal+")
 
 st.markdown(
     """
-Welcome to the PawPal+ starter app.
+Welcome to **PawPal+**, a pet-care planning assistant.
 
-This file is intentionally thin. It gives you a working Streamlit app so you can start quickly,
-but **it does not implement the project logic**. Your job is to design the system and build it.
-
-Use this app as your interactive demo once your backend classes/functions exist.
+Add your pets and their care tasks, give PawPal a window of free time, and it
+builds a conflict-free daily schedule for you — using an **AI agent that plans,
+checks its own work, and revises** until the plan is valid (with a deterministic
+fallback when the AI is unavailable).
 """
 )
 
