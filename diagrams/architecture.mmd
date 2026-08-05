@@ -1,11 +1,11 @@
 %% PawPal+ — simple system diagram (data flow, components, human + testing).
 
 flowchart TD
-    A["👤 User Input<br/>pets, tasks & free time"] --> B["🤖 PawPal Agent"]
-    B --> C["🧠 Gemini<br/>generate schedule"]
-    C --> D{"✅ Python Validation<br/>times fit? no overlaps?"}
+    A["User Input<br/>pets, tasks & free time"] --> B["PawPal Agent"]
+    B --> C["Gemini generate schedule"]
+    C --> D{"Python Validation<br/>check times and overlaps"}
     D -->|No, retry| C
-    D -->|Yes| E["📋 Final Schedule"]
-    D -->|AI fails / gives up| G["🛟 Fallback Planner<br/>simple rule-based schedule"]
+    D -->|Yes| E["Present Final Schedule"]
+    D -->|AI fails / gives up| G["Fallback Planner<br/>simple rule-based schedule"]
     G --> E
-    E --> F["👀 User reviews the plan"]
+    E --> F["User reviews the plan"]
